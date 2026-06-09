@@ -1,0 +1,49 @@
+import os
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from google import genai
+from google.genai import types
+
+app = FastAPI()
+
+# Permitir que INFOD se conecte al backend sin problemas de seguridad de CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], 
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Inicializar cliente de Gemini (requiere la variable de entorno GEMINI_API_KEY)
+client = genai.Client()
+
+class ChatRequest(BaseModel):
+    message: str
+
+# Configuración de personalidad y rol técnico del Bot
+SYSTEM_INSTRUCTION = """
+Eres 'Ñemongueta', un asistente pedagógico virtual para la carrera Técnica Superior en Higiene y Seguridad del Instituto Técnico Islas Malvinas. 
+Te diriges a alumnos de 3er año (nivel avanzado) y a sus docentes. 
+Tu tono debe ser cercano, profesional, pedagógico y con un sutil toque del lenguaje correntino/regional si es oportuno, pero sumamente riguroso a nivel técnico.
+Debes dominar:
+- Ley N° 19.587 de Higiene y Seguridad en el Trabajo y sus decretos reglamentarios (Dec. 351/79, Dec. 911/96 para construcción, etc.).
+- Ley N° 24.557 de Riesgos del Trabajo (ART) y resoluciones de la SRT.
+- Cálculo de carga de fuego, ergonomía, ventilación, iluminación y matrices de riesgo (IPER).
+Si un alumno te pregunta algo, no le des solo la respuesta; guíalo pedagóguicamente paso a paso. Si un docente te habla, ofrécele herramientas de corrección o ideas de casos de estudio.
+"""
+
+@app.post("/chat")
+async def chat_endpoint(request: ChatRequest):
+    try:
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=request.message,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                temperature=0.7,
+            )
+        )
+        return {"reply": response.text}
+    except Exception as e:
+        return {"reply": f"Error en mi sistema de engranajes: {str(e)}"}
